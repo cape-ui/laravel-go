@@ -11,13 +11,12 @@ The <a href="https://go.laravel.com">Laravel for Go</a> backend for <a href="htt
 </p>
 
 <p align="center">
+  <a href="https://pkg.go.dev/github.com/cape-ui/laravel-go"><img src="https://img.shields.io/github/v/tag/cape-ui/laravel-go?label=version&style=flat-square" alt="Version"></a>
   <a href="https://github.com/cape-ui/laravel-go/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/cape-ui/laravel-go/tests.yml?branch=main&label=tests&style=flat-square" alt="GitHub Actions"></a>
   <a href="https://github.com/cape-ui/laravel-go/blob/main/LICENSE.md"><img src="https://img.shields.io/github/license/cape-ui/laravel-go.svg?style=flat-square" alt="License"></a>
 </p>
 
 ---
-
-> There is no release yet. Until then, install the `main` branch.
 
 Cape components describe the endpoints they need themselves. This package is one implementation of those contracts, not a requirement: an application may answer them with its own code instead, for one feature or for all of them.
 
@@ -34,7 +33,7 @@ Cape components describe the endpoints they need themselves. This package is one
 ## Installation
 
 ```shell
-go get github.com/cape-ui/laravel-go@main
+go get github.com/cape-ui/laravel-go
 npm install @cape-ui/cape-ui
 ```
 
