@@ -1,3 +1,9 @@
+<p align="center">
+  <a href="https://github.com/cape-ui/laravel-go">
+    <img src="https://raw.githubusercontent.com/cape-ui/laravel-go/main/docs/logo.svg" alt="Laravel Go Logo" width="200">
+  </a>
+</p>
+
 <h1 align="center">Laravel Go</h1>
 
 <p align="center">
