@@ -21,6 +21,12 @@ stay valid. What differs:
   as soon as `blade-ui-kit/blade-heroicons` is installed.
 - Users need a numeric ID.
 
+## Mail
+
+- The blocks live in the package `mailblocks`. They return the same HTML as the PHP classes.
+- `template.HTML` marks HTML of your own, where PHP takes an `HtmlString`.
+- An unknown variant is drawn as `Neutral`.
+
 ## Additions
 
 - `Listing`, `Paginate` and `All` answer the rows of a table. In PHP the application writes them.

@@ -1,7 +1,7 @@
 <h1 align="center">Laravel Go</h1>
 
 <p align="center">
-The <a href="https://go.laravel.com">Laravel for Go</a> backend for <a href="https://github.com/cape-ui/cape-ui">Cape UI</a>. Ready-made endpoints for the datagrid and the search, the counterpart of <a href="https://github.com/cape-ui/laravel-php">cape-ui/laravel-php</a>.
+The <a href="https://go.laravel.com">Laravel for Go</a> backend for <a href="https://github.com/cape-ui/cape-ui">Cape UI</a>. Ready-made endpoints for the datagrid and the search, and building blocks for mails, the counterpart of <a href="https://github.com/cape-ui/laravel-php">cape-ui/laravel-php</a>.
 </p>
 
 <p align="center">
@@ -11,7 +11,7 @@ The <a href="https://go.laravel.com">Laravel for Go</a> backend for <a href="htt
 
 ---
 
-> **Work in progress.** Datagrid and search are ready to use. The file manager and the mail blocks are still being ported, and there is no release yet.
+> **Work in progress.** Datagrid, search and mail are ready to use. The file manager is still being ported, and there is no release yet.
 
 Cape components describe the endpoints they need themselves. This package is one implementation of those contracts, not a requirement: an application may answer them with its own code instead, for one feature or for all of them.
 
@@ -19,6 +19,7 @@ Cape components describe the endpoints they need themselves. This package is one
 
 - **Datagrid** — rows with sorting and pagination, saved views and preferences per user
 - **Search** — one endpoint over any number of sources, each deciding who may see it, with support for `go.laravel.com/search`
+- **Mail** — HTML mails in the look of Cape, put together from Go values
 - **Nothing happens on its own** — no routes, pages or migrations are registered; the application chooses the address, the middleware and the access rules
 - **Works with existing data** — reads the saved views and preferences written by `cape-ui/laravel-php`
 - **Works with any frontend setup** — Laravel Islands, Inertia or a separate frontend talking to an API
@@ -70,6 +71,7 @@ signedIn.Get("/search", handlers.Search.Search).Name("search")
 - **[Requests from the browser](docs/requests.md)** — the request client and the CSRF token
 - **[Datagrid](docs/datagrid.md)** — rows, saved views and preferences
 - **[Search](docs/search.md)** — sources, remembered hits and icons
+- **[Mail](docs/mail.md)** — building blocks for HTML mails
 - **[Differences from laravel-php](docs/differences.md)** — for applications moving from PHP
 
 The components themselves: **[cape-ui.github.io/cape-ui](https://cape-ui.github.io/cape-ui/)**

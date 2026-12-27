@@ -35,6 +35,12 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - uses: actions/checkout@v7
+        with:
+          repository: cape-ui/cape-ui
+          ref: main
+          path: tmp/cape-ui
+
       - name: Start MariaDB
         if: matrix.database == 'MariaDB'
         run: |
@@ -56,4 +62,5 @@ jobs:
       - name: Run the tests
         env:
           DATABASE_URL: ${{ matrix.url }}
+          CAPE_UI: ${{ github.workspace }}/tmp/cape-ui
         run: go test -race ./...
