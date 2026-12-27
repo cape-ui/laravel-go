@@ -133,21 +133,30 @@ func moveOnDisk(ctx context.Context, volume Volume, oldPath, newPath string) err
 func (m *FileManager) carryOver(ctx context.Context, moving file, from, to Volume, newPath string, place db.Values) error {
 	hash := m.mediaHash(moving.ID)
 	oldPath := valueOr(moving.Path, "")
-	if err := carry(ctx, from, oldPath, to, newPath, !from.Direct); err != nil {
+	err := carry(ctx, from, oldPath, to, newPath, func(ctx context.Context) error {
+		return m.removeOriginal(ctx, from, moving.ID, oldPath)
+	})
+	if err != nil {
 		return err
 	}
 	if oldThumbnail := valueOr(moving.ThumbnailPath, ""); oldThumbnail != "" {
 		thumbnail := to.helperPath(helperThumbnails, hash, storedExtension(oldThumbnail))
-		if err := carry(ctx, from, oldThumbnail, to, thumbnail, false); err != nil {
+		if err := carry(ctx, from, oldThumbnail, to, thumbnail, remove(from, oldThumbnail)); err != nil {
 			return err
 		}
 		place["thumbnail_path"] = thumbnail
 	}
 
-	return carry(ctx, from, from.helperPath(helperText, hash, "txt"), to, to.helperPath(helperText, hash, "txt"), false)
+	oldText := from.helperPath(helperText, hash, "txt")
+
+	return carry(ctx, from, oldText, to, to.helperPath(helperText, hash, "txt"), remove(from, oldText))
 }
 
-func carry(ctx context.Context, from Volume, oldPath string, to Volume, newPath string, ownDirectory bool) error {
+func remove(from Volume, path string) func(ctx context.Context) error {
+	return func(ctx context.Context) error { return from.disk().Delete(ctx, path) }
+}
+
+func carry(ctx context.Context, from Volume, oldPath string, to Volume, newPath string, removeOld func(ctx context.Context) error) error {
 	// Two volumes may share a disk; the file then already lies where it should and must not be deleted.
 	if oldPath == "" || (from.Disk == to.Disk && oldPath == newPath) {
 		return nil
@@ -159,13 +168,7 @@ func carry(ctx context.Context, from Volume, oldPath string, to Volume, newPath 
 		return err
 	}
 
-	return onceSaved(ctx, "remove a moved file", func(ctx context.Context) error {
-		if err := from.disk().Delete(ctx, oldPath); err != nil || !ownDirectory {
-			return err
-		}
-
-		return removeUnused(ctx, from, path.Dir(oldPath), anyFile)
-	})
+	return onceSaved(ctx, "remove a moved file", removeOld)
 }
 
 // ----- Moving folders -----
@@ -335,15 +338,25 @@ func (m *FileManager) deleteFile(ctx context.Context, gone file, withOriginal bo
 		if gone.ThumbnailPath != nil {
 			obsolete = append(obsolete, *gone.ThumbnailPath)
 		}
-		if gone.Path == nil || !withOriginal {
-			return volume.disk().DeleteMany(ctx, obsolete)
-		}
-		if err := volume.disk().DeleteMany(ctx, append(obsolete, *gone.Path)); err != nil || volume.Direct {
+		if err := volume.disk().DeleteMany(ctx, obsolete); err != nil || gone.Path == nil || !withOriginal {
 			return err
 		}
 
-		return removeUnused(ctx, volume, path.Dir(*gone.Path), anyFile)
+		return m.removeOriginal(ctx, volume, gone.ID, *gone.Path)
 	})
+}
+
+func (m *FileManager) removeOriginal(ctx context.Context, volume Volume, id int64, stored string) error {
+	// Before 1.2.1, laravel-php could give several files one path or one directory.
+	shared, err := m.table(filesTable).WhereEq("volume", volume.Key).WhereEq("path", stored).WhereNe("id", id).Exists(ctx)
+	if err != nil || shared {
+		return err
+	}
+	if err := volume.disk().Delete(ctx, stored); err != nil || volume.Direct {
+		return err
+	}
+
+	return removeUnused(ctx, volume, path.Dir(stored), anyFile)
 }
 
 func anyFile(string) bool { return true }

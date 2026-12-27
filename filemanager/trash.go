@@ -213,7 +213,7 @@ func (m *FileManager) purge(ctx context.Context, items selection) error {
 			return err
 		}
 		if still != nil {
-			if err := m.purgeFile(ctx, *still); err != nil {
+			if err := m.deleteFile(ctx, *still, true); err != nil {
 				return err
 			}
 		}
@@ -268,7 +268,7 @@ func (m *FileManager) purgeFolder(ctx context.Context, item folder) error {
 		return err
 	}
 	for _, inside := range files {
-		if err := m.purgeFile(ctx, inside); err != nil {
+		if err := m.deleteFile(ctx, inside, true); err != nil {
 			return err
 		}
 	}
@@ -312,20 +312,4 @@ func (m *FileManager) removeDirectories(ctx context.Context, volume Volume, fold
 
 		return nil
 	})
-}
-
-func (m *FileManager) purgeFile(ctx context.Context, item file) error {
-	volume, err := m.volumeOf(item.Volume)
-	if err != nil {
-		return err
-	}
-	shared := false
-	if volume.Direct && item.Path != nil {
-		shared, err = m.files().WhereEq("volume", volume.Key).WhereEq("path", *item.Path).WhereNe("id", item.ID).Exists(ctx)
-		if err != nil {
-			return err
-		}
-	}
-
-	return m.deleteFile(ctx, item, !shared)
 }

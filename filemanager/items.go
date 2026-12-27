@@ -81,7 +81,12 @@ func (m *FileManager) renameFolder(ctx context.Context, renaming folder, given s
 // ----- Moving -----
 
 func (m *FileManager) moveItems(ctx context.Context, items selection, target location) error {
-	for _, moving := range items.folders {
+	for _, selected := range items.folders {
+		// Moving a folder also moves what is selected inside it.
+		moving, err := m.folders().WhereEq("id", selected.ID).First[folder](ctx)
+		if err != nil {
+			return err
+		}
 		if err := m.refuseInsideItself(ctx, moving, target, "A folder cannot be moved into itself."); err != nil {
 			return err
 		}
@@ -92,7 +97,11 @@ func (m *FileManager) moveItems(ctx context.Context, items selection, target loc
 			return err
 		}
 	}
-	for _, moving := range items.files {
+	for _, selected := range items.files {
+		moving, err := m.files().WhereEq("id", selected.ID).First[file](ctx)
+		if err != nil {
+			return err
+		}
 		if err := m.moveFile(ctx, moving, target, moving.Name); err != nil {
 			return err
 		}

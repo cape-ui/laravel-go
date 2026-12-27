@@ -243,3 +243,42 @@ func TestALinkOutOfTheDiskIsNeverFollowed(t *testing.T) {
 	d.Command("cape:files-scan shared").AssertSuccessful()
 	d.AssertDatabaseCount("filemanager_files", 1)
 }
+
+func TestFilesThatShareAPathOrDirectoryLeaveEachOtherAlone(t *testing.T) {
+	d := newDesk(t).asMember()
+	d.put("filemanager", map[string]string{"Projects/original.txt": "text", "Projects/original.csv": "table"})
+	first, second, table := d.uploaded(0, "a.txt", "x"), d.uploaded(0, "b.txt", "x"), d.uploaded(0, "c.csv", "x")
+	for file, path := range map[int64]string{first: "Projects/original.txt", second: "Projects/original.txt", table: "Projects/original.csv"} {
+		if err := d.Disk("filemanager").Delete(d.Context(), d.value[string]("files", file, "path")); err != nil {
+			t.Fatal(err)
+		}
+		d.change("files", file, db.Values{"path": path})
+	}
+
+	d.DeleteJSON(d.Route("filemanager.items.destroy"), body{"files": []int64{first}}).AssertOK()
+	d.DeleteJSON(d.Route("filemanager.trash.purge"), body{"files": []int64{first}}).AssertOK()
+	d.Disk("filemanager").AssertContents("Projects/original.txt", "text")
+
+	d.change("files", table, db.Values{"path": "Projects/original.txt"})
+	d.PutJSON(d.Route("filemanager.items.move"), body{"files": []int64{table}, "target_volume": "archive"}).AssertOK()
+	d.Disk("filemanager").AssertContents("Projects/original.txt", "text").AssertContents("Projects/original.csv", "table")
+	d.Disk("archive").AssertContents(d.value[string]("files", table, "path"), "text")
+}
+
+func TestAFolderAndAFileInsideItMoveTogether(t *testing.T) {
+	d := newDesk(t).asMember()
+	d.put("shared", map[string]string{"Projects/Customer/offer.txt": "offer"})
+	d.Command("cape:files-scan shared").AssertSuccessful()
+	customer, offer := d.idOf("folders", "Customer"), d.idOf("files", "offer.txt")
+	items := body{"folders": []int64{customer}, "files": []int64{offer}}
+
+	for _, volume := range []string{"files", "shared"} {
+		d.PutJSON(d.Route("filemanager.items.move"), body{"files": []int64{offer}, "target_volume": d.value[string]("folders", customer, "volume"), "target_id": customer}).AssertOK()
+		items["target_volume"] = volume
+		d.PutJSON(d.Route("filemanager.items.move"), items).AssertOK()
+		d.AssertDatabaseHas("filemanager_files", db.Values{"name": "offer.txt", "volume": volume, "folder_id": nil})
+	}
+
+	equal(t, d.onDisk("shared"), []string{"Projects/offer.txt"})
+	equal(t, d.onDisk("filemanager"), nil)
+}
