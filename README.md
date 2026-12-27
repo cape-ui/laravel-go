@@ -1,15 +1,91 @@
-# Cape UI for Laravel Go
+<h1 align="center">Laravel Go</h1>
 
-The Laravel for Go backend for Cape UI: endpoints for the datagrid, search and file manager contracts. The Go counterpart of [cape-ui/laravel-php](https://github.com/cape-ui/laravel-php).
+<p align="center">
+The <a href="https://go.laravel.com">Laravel for Go</a> backend for <a href="https://github.com/cape-ui/cape-ui">Cape UI</a>. Ready-made endpoints for the datagrid and the search, the counterpart of <a href="https://github.com/cape-ui/laravel-php">cape-ui/laravel-php</a>.
+</p>
 
-> **Work in progress.** There is no release yet.
+<p align="center">
+  <a href="https://github.com/cape-ui/laravel-go/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/cape-ui/laravel-go/tests.yml?branch=main&label=tests&style=flat-square" alt="GitHub Actions"></a>
+  <a href="https://github.com/cape-ui/laravel-go/blob/main/LICENSE.md"><img src="https://img.shields.io/github/license/cape-ui/laravel-go.svg?style=flat-square" alt="License"></a>
+</p>
+
+---
+
+> **Work in progress.** Datagrid and search are ready to use. The file manager and the mail blocks are still being ported, and there is no release yet.
+
+Cape components describe the endpoints they need themselves. This package is one implementation of those contracts, not a requirement: an application may answer them with its own code instead, for one feature or for all of them.
+
+## Highlights
+
+- **Datagrid** — rows with sorting and pagination, saved views and preferences per user
+- **Search** — one endpoint over any number of sources, each deciding who may see it, with support for `go.laravel.com/search`
+- **Nothing happens on its own** — no routes, pages or migrations are registered; the application chooses the address, the middleware and the access rules
+- **Works with existing data** — reads the saved views and preferences written by `cape-ui/laravel-php`
+- **Works with any frontend setup** — Laravel Islands, Inertia or a separate frontend talking to an API
 
 ## Installation
 
 ```shell
-go get github.com/cape-ui/laravel-go
+go get github.com/cape-ui/laravel-go@main
+npm install @cape-ui/cape-ui
+```
+
+Laravel for Go 0.7 and Go 1.27 or later are required. There is nothing to register: every part is a value whose methods are handlers.
+
+## A Quick Look
+
+A source says what the global search finds and who may see it:
+
+```go
+var Search = search.Endpoint{
+	Sources: []search.Source{{
+		Key:     "orders",
+		Label:   "Orders",
+		Visible: policies.ViewOrders().Allowed,
+		Search: func(ctx context.Context, query string, limit int) ([]search.Hit, error) {
+			orders, err := model.Query[models.Order]().WhereLike("number", query+"%", false).Limit(limit).Get(ctx)
+			if err != nil {
+				return nil, err
+			}
+
+			var hits []search.Hit
+			for _, order := range orders {
+				hits = append(hits, search.Hit{Title: order.Number, URL: "/orders/" + order.Number, Icon: "o-document"})
+			}
+
+			return hits, nil
+		},
+	}},
+	Icons: heroicons.Set,
+}
+```
+
+```go
+signedIn := route.Middleware(auth.Authenticate{})
+signedIn.Get("/search", handlers.Search.Search).Name("search")
+```
+
+## Documentation
+
+- **[Requests from the browser](docs/requests.md)** — the request client and the CSRF token
+- **[Datagrid](docs/datagrid.md)** — rows, saved views and preferences
+- **[Search](docs/search.md)** — sources, remembered hits and icons
+- **[Differences from laravel-php](docs/differences.md)** — for applications moving from PHP
+
+The components themselves: **[cape-ui.github.io/cape-ui](https://cape-ui.github.io/cape-ui/)**
+
+## Testing
+
+```shell
+go test ./...
+```
+
+The tests run on SQLite in memory. Set `DATABASE_URL` to run them on another database:
+
+```shell
+DATABASE_URL=mariadb://root:secret@127.0.0.1/cape go test ./...
 ```
 
 ## License
 
-[MIT](LICENSE.md)
+[MIT](LICENSE.md). The icons in `heroicons` are [Heroicons](https://heroicons.com) by Tailwind Labs, under their own [MIT license](heroicons/LICENSE).
