@@ -1,0 +1,59 @@
+name: tests
+
+on:
+  push:
+    branches: [main, dev]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  go:
+    name: ${{ matrix.database }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - database: SQLite
+            url: ''
+          - database: MariaDB
+            url: mariadb://root:secret@127.0.0.1:3306/cape
+          - database: PostgreSQL
+            url: postgres://postgres:secret@127.0.0.1:5432/cape?sslmode=disable
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: go.mod
+
+      - name: Start MariaDB
+        if: matrix.database == 'MariaDB'
+        run: |
+          docker run -d --name database -p 3306:3306 -e MARIADB_ROOT_PASSWORD=secret -e MARIADB_DATABASE=cape mariadb:lts
+          timeout 60 sh -c 'until docker exec database healthcheck.sh --connect --innodb_initialized; do sleep 1; done'
+
+      - name: Start PostgreSQL
+        if: matrix.database == 'PostgreSQL'
+        run: |
+          docker run -d --name database -p 5432:5432 -e POSTGRES_PASSWORD=secret -e POSTGRES_DB=cape postgres:18-alpine
+          timeout 60 sh -c 'until docker exec database pg_isready -h 127.0.0.1; do sleep 1; done'
+
+      - name: Check formatting
+        run: test -z "$(gofmt -l .)"
+
+      - name: Check the code
+        run: go vet ./...
+
+      - name: Run the tests
+        env:
+          DATABASE_URL: ${{ matrix.url }}
+        run: go test -race ./...
