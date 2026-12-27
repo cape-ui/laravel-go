@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"testing"
 
+	"golang.org/x/image/bmp"
+
 	"github.com/cape-ui/laravel-go/internal/picture"
 )
 
@@ -46,6 +48,46 @@ func TestAPhotoHeldUprightIsTurned(t *testing.T) {
 	}
 }
 
+func TestWebPAndTIFFPhotosAreMeasuredAndTurned(t *testing.T) {
+	for path, takenAt := range map[string]string{
+		"testdata/upright.webp": "2026-10-12T14:03:22+02:00",
+		"testdata/upright.tiff": "2026-10-12T14:03:22",
+	} {
+		details, err := picture.Inspect(path)
+		if err != nil {
+			t.Fatal(path, err)
+		}
+		expected := picture.Details{Width: 40, Height: 120, TakenAt: takenAt, Camera: "Canon EOS R6"}
+		if details != expected {
+			t.Errorf("%s: got %+v", path, details)
+		}
+
+		small := decoded(t, thumbnail(t, path, 60))
+		if small.Bounds().Dx() != 20 || small.Bounds().Dy() != 60 {
+			t.Fatalf("%s: thumbnail is %v", path, small.Bounds())
+		}
+		if !isRed(small.At(10, 5)) || isRed(small.At(10, 55)) {
+			t.Errorf("%s: the left half of the photo should be at the top", path)
+		}
+	}
+}
+
+func TestABitmapGetsAThumbnail(t *testing.T) {
+	source, err := jpeg.Decode(bytes.NewReader(halves(t, 200, 100)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var content bytes.Buffer
+	if err := bmp.Encode(&content, source); err != nil {
+		t.Fatal(err)
+	}
+
+	small := decoded(t, thumbnail(t, write(t, "halves.bmp", content.Bytes()), 50))
+	if small.Bounds().Dx() != 50 || small.Bounds().Dy() != 25 || !isRed(small.At(5, 12)) || isRed(small.At(45, 12)) {
+		t.Errorf("became %v", small.Bounds())
+	}
+}
+
 func TestAThumbnailShrinksButNeverGrows(t *testing.T) {
 	large := decoded(t, thumbnail(t, write(t, "large.jpg", halves(t, 1200, 801)), 640))
 	if large.Bounds().Dx() != 640 || large.Bounds().Dy() != 427 {
@@ -77,9 +119,13 @@ func TestTransparencyIsKept(t *testing.T) {
 }
 
 func TestHugeAndBrokenPicturesAreRefused(t *testing.T) {
-	header := append([]byte("GIF89a"), 0xFF, 0xFF, 0xFF, 0xFF, 0, 0, 0)
-	if _, err := picture.MakeThumbnail(write(t, "huge.gif", header), 640); !errors.Is(err, picture.ErrTooLarge) {
-		t.Errorf("huge: %v", err)
+	for name, header := range map[string]string{
+		"huge.gif":  "GIF89a\xFF\xFF\xFF\xFF\x00\x00\x00",
+		"huge.webp": "RIFF\x16\x00\x00\x00WEBPVP8X\x0A\x00\x00\x00\x00\x00\x00\x00\xFF\x3F\x00\xFF\x3F\x00",
+	} {
+		if _, err := picture.MakeThumbnail(write(t, name, []byte(header)), 640); !errors.Is(err, picture.ErrTooLarge) {
+			t.Errorf("%s: %v", name, err)
+		}
 	}
 	if _, err := picture.MakeThumbnail(write(t, "broken.jpg", []byte("not a picture")), 640); err == nil {
 		t.Error("broken: expected an error")
@@ -87,11 +133,13 @@ func TestHugeAndBrokenPicturesAreRefused(t *testing.T) {
 }
 
 func FuzzInspect(f *testing.F) {
-	photo, err := os.ReadFile("testdata/camera.jpg")
-	if err != nil {
-		f.Fatal(err)
+	for _, path := range []string{"testdata/camera.jpg", "testdata/upright.webp", "testdata/upright.tiff"} {
+		photo, err := os.ReadFile(path)
+		if err != nil {
+			f.Fatal(err)
+		}
+		f.Add(photo)
 	}
-	f.Add(photo)
 	f.Fuzz(func(t *testing.T, content []byte) {
 		_, _ = picture.Inspect(write(t, "any.jpg", content))
 	})

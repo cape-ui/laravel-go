@@ -21,6 +21,9 @@ const (
 	typeText  = 2
 	typeShort = 3
 	typeLong  = 4
+
+	maxBlockBytes = 1 << 20
+	maxTextBytes  = 1 << 10
 )
 
 type exif struct {
@@ -38,17 +41,15 @@ func readExif(path string) exif {
 	}
 	defer file.Close()
 
-	block := exifBlock(bufio.NewReader(file))
-	if len(block) < 8 {
+	tiff := tiffBlock{data: exifBlock(file), order: binary.BigEndian}
+	header := tiff.slice(0, 8)
+	if header == nil {
 		return exif{}
 	}
-
-	var order binary.ByteOrder = binary.BigEndian
-	if string(block[:2]) == "II" {
-		order = binary.LittleEndian
+	if string(header[:2]) == "II" {
+		tiff.order = binary.LittleEndian
 	}
-	tiff := tiffBlock{data: block, order: order}
-	main := tiff.directory(order.Uint32(block[4:]))
+	main := tiff.directory(tiff.order.Uint32(header[4:]))
 	details := tiff.directory(tiff.number(main[tagExifDirectory]))
 
 	taken := tiff.text(details[tagTaken])
@@ -65,12 +66,30 @@ func readExif(path string) exif {
 	}
 }
 
-func exifBlock(jpeg *bufio.Reader) []byte {
-	marker := make([]byte, 4)
-	if _, err := io.ReadFull(jpeg, marker[:2]); err != nil || marker[0] != 0xFF || marker[1] != 0xD8 {
+func exifBlock(file *os.File) io.ReaderAt {
+	start := make([]byte, 12)
+	_, _ = file.ReadAt(start, 0)
+
+	var block []byte
+	content := bufio.NewReader(file)
+	switch {
+	case bytes.HasPrefix(start, []byte("II*\x00")), bytes.HasPrefix(start, []byte("MM\x00*")):
+		return file
+	case bytes.HasPrefix(start, []byte{0xFF, 0xD8}):
+		block = exifOfJPEG(content)
+	case bytes.HasPrefix(start, []byte("RIFF")) && bytes.HasSuffix(start, []byte("WEBP")):
+		block = exifOfWebP(content)
+	}
+
+	return bytes.NewReader(block)
+}
+
+func exifOfJPEG(jpeg *bufio.Reader) []byte {
+	if _, err := jpeg.Discard(2); err != nil {
 		return nil
 	}
 
+	marker := make([]byte, 4)
 	for {
 		if _, err := io.ReadFull(jpeg, marker); err != nil || marker[0] != 0xFF || marker[1] == 0xDA {
 			return nil
@@ -97,8 +116,36 @@ func exifBlock(jpeg *bufio.Reader) []byte {
 	}
 }
 
+func exifOfWebP(webp *bufio.Reader) []byte {
+	if _, err := webp.Discard(12); err != nil {
+		return nil
+	}
+
+	header := make([]byte, 8)
+	for {
+		if _, err := io.ReadFull(webp, header); err != nil {
+			return nil
+		}
+		length := int64(binary.LittleEndian.Uint32(header[4:]))
+		if string(header[:4]) != "EXIF" {
+			if _, err := io.CopyN(io.Discard, webp, length+length%2); err != nil {
+				return nil
+			}
+
+			continue
+		}
+
+		block, err := io.ReadAll(io.LimitReader(webp, min(length, maxBlockBytes)))
+		if err != nil {
+			return nil
+		}
+
+		return bytes.TrimPrefix(block, []byte("Exif\x00\x00"))
+	}
+}
+
 type tiffBlock struct {
-	data  []byte
+	data  io.ReaderAt
 	order binary.ByteOrder
 }
 
@@ -145,7 +192,7 @@ func (t tiffBlock) text(entry []byte) string {
 	length := t.order.Uint32(entry[4:])
 	value := entry[8:]
 	if length > 4 {
-		value = t.slice(t.order.Uint32(entry[8:]), length)
+		value = t.slice(t.order.Uint32(entry[8:]), min(length, maxTextBytes))
 	} else {
 		value = value[:length]
 	}
@@ -155,10 +202,10 @@ func (t tiffBlock) text(entry []byte) string {
 }
 
 func (t tiffBlock) slice(start, length uint32) []byte {
-	end := uint64(start) + uint64(length)
-	if end > uint64(len(t.data)) {
+	content := make([]byte, length)
+	if read, _ := t.data.ReadAt(content, int64(start)); read < len(content) {
 		return nil
 	}
 
-	return t.data[start:end]
+	return content
 }

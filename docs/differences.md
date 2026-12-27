@@ -44,7 +44,7 @@ Files and names:
 
 - New thumbnails are JPEG, or PNG when the picture is transparent. The WebP thumbnails of PHP stay
   in use.
-- WebP, BMP, TIFF and HEIC pictures get no thumbnail and no details.
+- HEIC pictures get no thumbnail and no details.
 - `.`, `..` and names with control characters are refused, on `Direct` drives also names that
   start with a dot.
 - Files open in a sandbox without scripts, except PDFs.

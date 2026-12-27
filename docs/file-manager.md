@@ -130,7 +130,8 @@ scripts; only PDFs are shown without it, as browsers refuse them there.
 
 ## Previews and text
 
-JPEG, PNG and GIF pictures get a thumbnail, their size, the date they were taken and the camera.
+JPEG, PNG, GIF, WebP, BMP and TIFF pictures get a thumbnail, their size, the date they were taken
+and the camera.
 These programs add more when they are installed:
 
 | Program | Adds |

@@ -282,6 +282,20 @@ func TestAPhotoRecordsSizeDateAndCameraAndGetsAThumbnail(t *testing.T) {
 	d.Get(d.Route("filemanager.files.thumbnail", d.uploaded(0, "a.txt", "text"))).AssertNotFound()
 }
 
+func TestWebPAndTIFFPicturesGetAThumbnail(t *testing.T) {
+	d := newDesk(t).asMember()
+	for _, name := range []string{"upright.webp", "upright.tiff"} {
+		photo, err := os.ReadFile("../internal/picture/testdata/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		d.upload(nil, webtest.File{Name: name, Content: photo}).AssertOK()
+
+		d.AssertDatabaseHas("filemanager_files", db.Values{"id": d.lastFile(), "width": 40, "height": 120})
+		d.Get(d.Route("filemanager.files.thumbnail", d.lastFile())).AssertOK().AssertHeader("Content-Type", "image/jpeg")
+	}
+}
+
 func TestThumbnailsMadeByLaravelPHPAreStillShown(t *testing.T) {
 	d := newDesk(t).asMember()
 	file := d.uploaded(0, "photo.txt", "text")
