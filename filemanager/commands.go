@@ -130,13 +130,15 @@ func (*measureImages) Run(ctx context.Context, c *console.Console) error {
 		}
 
 		return withLocalCopy(ctx, volume, valueOr(source.Path, ""), func(path string) error {
-			details := inspect(source, path)
-			if details == nil {
-				return nil
-			}
-			count++
+			return withReadablePicture(ctx, source, path, func(path string) error {
+				details := inspect(source, path)
+				if details == nil {
+					return nil
+				}
+				count++
 
-			return m.update(ctx, filesTable, source.ID, details)
+				return m.update(ctx, filesTable, source.ID, details)
+			})
 		})
 	})
 	if err != nil {

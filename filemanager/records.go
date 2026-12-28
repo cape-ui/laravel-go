@@ -73,6 +73,10 @@ func (f file) isImage() bool {
 	return strings.HasPrefix(f.MimeType, "image/")
 }
 
+func (f file) isHEIC() bool {
+	return strings.HasPrefix(f.MimeType, "image/heic") || strings.HasPrefix(f.MimeType, "image/heif")
+}
+
 func (f file) isPDF() bool {
 	return f.MimeType == "application/pdf"
 }

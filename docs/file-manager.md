@@ -138,6 +138,7 @@ These programs add more when they are installed:
 | --- | --- |
 | `pdftoppm` (poppler) | thumbnails of PDFs |
 | `pdftotext` (poppler) | search inside PDFs |
+| `heif-convert` (libheif) | thumbnail, size, date and camera of HEIC pictures |
 | `tesseract` | search inside scans and pictures |
 
 Text files and Office documents are searchable without them. `ExtractText: false` and `OCR: false`

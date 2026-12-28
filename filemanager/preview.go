@@ -20,6 +20,7 @@ import (
 const (
 	thumbnailEdge     = 640
 	pdfPreviewTimeout = 30 * time.Second
+	heicTimeout       = 30 * time.Second
 )
 
 var errNoPreview = errors.New("the first page could not be drawn")
@@ -83,7 +84,36 @@ func inspect(source file, path string) db.Values {
 	return values
 }
 
+func withReadablePicture(ctx context.Context, source file, path string, use func(path string) error) error {
+	if !source.isHEIC() {
+		return use(path)
+	}
+
+	directory, err := os.MkdirTemp("", "cape-files-")
+	if err != nil {
+		return err
+	}
+	defer os.RemoveAll(directory)
+
+	_, err = process.Timeout(heicTimeout).Run(ctx, "heif-convert", "-q", "90", path, filepath.Join(directory, "picture.jpg"))
+	// A file with several pictures becomes picture-1.jpg, picture-2.jpg and so on.
+	pictures, _ := filepath.Glob(filepath.Join(directory, "picture*.jpg"))
+	if err != nil || len(pictures) == 0 {
+		slog.WarnContext(ctx, "File manager: the HEIC picture could not be read.", "file", source.ID, "error", err)
+
+		return nil
+	}
+
+	return use(pictures[0])
+}
+
 func (m *FileManager) addPreview(ctx context.Context, source file, volume Volume, path string) error {
+	return withReadablePicture(ctx, source, path, func(path string) error {
+		return m.storePreview(ctx, source, volume, path)
+	})
+}
+
+func (m *FileManager) storePreview(ctx context.Context, source file, volume Volume, path string) error {
 	values := db.Values{}
 	thumbnail, err := m.makeThumbnail(ctx, source, volume, path)
 	if err != nil {

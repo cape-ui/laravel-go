@@ -2,12 +2,15 @@ package filemanager_test
 
 import (
 	"context"
+	"fmt"
 	"net/url"
 	"os"
+	"os/exec"
 	"strings"
 	"testing"
 
 	"go.laravel.com/db"
+	"go.laravel.com/process"
 	"go.laravel.com/processtest"
 	"go.laravel.com/webtest"
 
@@ -294,6 +297,78 @@ func TestWebPAndTIFFPicturesGetAThumbnail(t *testing.T) {
 		d.AssertDatabaseHas("filemanager_files", db.Values{"id": d.lastFile(), "width": 40, "height": 120})
 		d.Get(d.Route("filemanager.files.thumbnail", d.lastFile())).AssertOK().AssertHeader("Content-Type", "image/jpeg")
 	}
+}
+
+func TestHEICPhotosAreReadWithHeifConvert(t *testing.T) {
+	program, err := exec.LookPath("heif-convert")
+	if err != nil {
+		t.Skip("heif-convert is not installed")
+	}
+	photo, err := os.ReadFile("../internal/picture/testdata/upright.heic")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := newDesk(t).asMember()
+	d.processes.Respond("heif-convert *", processtest.AnswerFunc(func(command *process.Command) processtest.Answer {
+		if printed, err := exec.Command(program, command.Args...).CombinedOutput(); err != nil {
+			t.Errorf("%v: %s", err, printed)
+		}
+
+		return processtest.Result{}
+	}))
+
+	d.upload(nil, webtest.File{Name: "holiday.heic", Content: photo}).AssertOK()
+
+	file := d.lastFile()
+	d.read("contents").
+		AssertJSONPath("data.files.0.width", 40).
+		AssertJSONPath("data.files.0.height", 120).
+		AssertJSONPath("data.files.0.takenAt", "2026-10-12T14:03:22+02:00").
+		AssertJSONPath("data.files.0.camera", "Apple iPhone 17")
+	d.Get(d.Route("filemanager.files.thumbnail", file)).AssertOK().AssertHeader("Content-Type", "image/jpeg")
+
+	d.change("files", file, db.Values{"width": nil, "camera": nil})
+	d.Command("cape:files-measure-images").AssertSuccessful().AssertErrorOutputContains("Measured 1 images")
+	d.AssertDatabaseHas("filemanager_files", db.Values{"id": file, "width": 40, "camera": "Apple iPhone 17"})
+}
+
+func TestHEICPhotosWithSeveralPicturesShowTheFirst(t *testing.T) {
+	photo, err := os.ReadFile("../internal/picture/testdata/upright.heic")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := newDesk(t).asMember()
+	d.processes.Respond("heif-convert *", processtest.AnswerFunc(func(command *process.Command) processtest.Answer {
+		target := strings.TrimSuffix(command.Args[len(command.Args)-1], ".jpg")
+		for number, name := range []string{"camera.jpg", "upright.webp"} {
+			content, err := os.ReadFile("../internal/picture/testdata/" + name)
+			if err != nil {
+				t.Error(err)
+			}
+			if err := os.WriteFile(fmt.Sprintf("%s-%d.jpg", target, number+1), content, 0o600); err != nil {
+				t.Error(err)
+			}
+		}
+
+		return processtest.Result{}
+	}))
+
+	d.upload(nil, webtest.File{Name: "burst.heic", Content: photo}).AssertOK()
+
+	d.AssertDatabaseHas("filemanager_files", db.Values{"id": d.lastFile(), "width": 64, "camera": "Canon EOS R6"})
+}
+
+func TestHEICPhotosAreKeptWithoutHeifConvert(t *testing.T) {
+	photo, err := os.ReadFile("../internal/picture/testdata/upright.heic")
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := newDesk(t).asMember()
+	d.processes.Respond("heif-convert *", processtest.FailedToStart(exec.ErrNotFound))
+
+	d.upload(nil, webtest.File{Name: "holiday.heic", Content: photo}).AssertOK()
+
+	d.AssertDatabaseHas("filemanager_files", db.Values{"id": d.lastFile(), "mime_type": "image/heic", "width": nil, "thumbnail_path": nil})
 }
 
 func TestThumbnailsMadeByLaravelPHPAreStillShown(t *testing.T) {
