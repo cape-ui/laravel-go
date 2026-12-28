@@ -1,10 +1,10 @@
 <p align="center">
   <a href="https://github.com/cape-ui/laravel-go">
-    <img src="https://raw.githubusercontent.com/cape-ui/laravel-go/main/docs/logo.svg" alt="Laravel Go Logo" width="200">
+    <img src="https://raw.githubusercontent.com/cape-ui/laravel-go/main/docs/logo.svg" alt="Cape UI / Laravel Go Logo" width="200">
   </a>
 </p>
 
-<h1 align="center">Laravel Go</h1>
+<h1 align="center">Cape UI / Laravel Go</h1>
 
 <p align="center">
 The <a href="https://go.laravel.com">Laravel for Go</a> backend for <a href="https://github.com/cape-ui/cape-ui">Cape UI</a>. Ready-made endpoints for the datagrid, the search and the file manager, and building blocks for mails, the counterpart of <a href="https://github.com/cape-ui/laravel-php">cape-ui/laravel-php</a>.
