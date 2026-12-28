@@ -36,7 +36,10 @@ jobs:
           go-version-file: go.mod
 
       - name: Install the program for HEIC pictures
-        run: sudo apt-get update -q && sudo apt-get install -yq --no-install-recommends libheif-examples libheif-plugin-libde265
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends libheif-examples libheif-plugin-libde265
+          command -v heif-convert
 
       - uses: actions/checkout@v7
         with:

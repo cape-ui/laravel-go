@@ -141,6 +141,9 @@ These programs add more when they are installed:
 | `heif-convert` (libheif) | thumbnail, size, date and camera of HEIC pictures |
 | `tesseract` | search inside scans and pictures |
 
+On Debian and Ubuntu `heif-convert` comes with `libheif-examples` and needs `libheif-plugin-libde265`
+to read the pictures of iPhones.
+
 Text files and Office documents are searchable without them. `ExtractText: false` and `OCR: false`
 switch the reading off, `OCRLanguages` names the languages (`eng`, or `deu+eng`). Text recognition
 runs on the queue.
